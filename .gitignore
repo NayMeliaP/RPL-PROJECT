@@ -1,0 +1,5 @@
+# Backup database lama
+jejakgaji_backup_sebelum_migrasi.sql
+
+# File konfigurasi lokal yang sensitif
+.env
