@@ -4,7 +4,6 @@ declare(strict_types=1);
 require_once __DIR__ . '/config/database.php';
 require_once __DIR__ . '/includes/auth.php';
 
-// Jika sudah login, arahkan ke dashboard
 if (sudahLogin()) {
     header('Location: dashboard.php');
     exit;
@@ -45,23 +44,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $akun &&
             password_verify($password, $akun['hash_sandi'])
         ) {
-            // Periksa status akun
             if ((int) $akun['aktif'] !== 1) {
                 $error = 'Akun kamu sedang dinonaktifkan.';
-            }
-            // Periksa status pegawai jika bukan pemilik
-            elseif (
+            } elseif (
                 $akun['peran'] === 'pegawai' &&
-                (int) $akun['pegawai_aktif'] !== 1
+                (
+                    $akun['id_pegawai'] === null ||
+                    (int) $akun['pegawai_aktif'] !== 1
+                )
             ) {
                 $error = 'Status pegawai kamu sedang nonaktif.';
-            }
-            elseif (
+            } elseif (
                 !in_array($akun['peran'], ['pemilik', 'pegawai'], true)
             ) {
                 $error = 'Peran akun tidak valid.';
-            }
-            else {
+            } elseif (
+                $akun['peran'] === 'pemilik' &&
+                $akun['id_pegawai'] !== null
+            ) {
+                $error = 'Data akun pemilik tidak valid.';
+            } else {
                 session_regenerate_id(true);
 
                 $_SESSION['id_akun'] = (int) $akun['id_akun'];

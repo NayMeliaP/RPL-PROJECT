@@ -1,11 +1,10 @@
 <?php
 declare(strict_types=1);
 
-// Konfigurasi database JejakGaji
 $host = '127.0.0.1';
 $dbname = 'jejakgaji';
 $username = 'root';
-$password = ''; // Password MySQL Laragon
+$password = '';
 
 $dsn = "mysql:host={$host};dbname={$dbname};charset=utf8mb4";
 

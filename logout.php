@@ -3,10 +3,8 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/includes/auth.php';
 
-// Hapus seluruh data session
 $_SESSION = [];
 
-// Hapus cookie session jika digunakan
 if (ini_get('session.use_cookies')) {
     $params = session_get_cookie_params();
 
@@ -21,9 +19,7 @@ if (ini_get('session.use_cookies')) {
     );
 }
 
-// Hancurkan session
 session_destroy();
 
-// Kembali ke halaman login
 header('Location: login.php');
 exit;

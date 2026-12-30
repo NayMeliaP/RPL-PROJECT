@@ -1,27 +1,23 @@
 <?php
 declare(strict_types=1);
 
-// Memulai session jika belum aktif
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
-// Memeriksa apakah pengguna sudah login
 function sudahLogin(): bool
 {
     return isset($_SESSION['id_akun']);
 }
 
-// Memastikan pengguna sudah login
 function wajibLogin(): void
 {
     if (!sudahLogin()) {
-        header('Location: login.php');
+        header('Location: /RPL-PROJECT/login.php');
         exit;
     }
 }
 
-// Memeriksa hak akses berdasarkan peran
 function wajibRole(string $peran): void
 {
     wajibLogin();
