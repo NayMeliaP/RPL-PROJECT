@@ -15,6 +15,9 @@ function e($teks): string
 }
 
 $error = '';
+$salah = [];
+$data = [];
+$layanan = new LayananGaji($pdo);
 $idPeriode = (int) ($_GET['periode'] ?? 0);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -28,21 +31,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $data = (array) ($_POST['gaji'] ?? []);
 
     try {
-        if ($aksi === 'buat') {
-            $idPeriode = buatPeriode($pdo, (int) $_POST['bulan'], (int) $_POST['tahun']);
-        } elseif ($aksi === 'simpan') {
-            simpanKomponen($pdo, $idPeriode, $versi, $data);
-        } elseif ($aksi === 'hitung') {
-            // Simpan isian terbaru lalu hitung, dalam satu transaksi
-            dalamTransaksi($pdo, function () use ($pdo, $idPeriode, $versi, $data) {
-                simpanKomponen($pdo, $idPeriode, $versi, $data);
-                hitungPeriode($pdo, $idPeriode, $versi + 1);
-            });
-        } elseif ($aksi === 'final') {
-            finalkanPeriode($pdo, $idPeriode, $versi);
+        if ($aksi === 'buka') {
+            $idPeriode = $layanan->bukaPeriode((int) $_POST['bulan'], (int) $_POST['tahun'])->id();
+        } else {
+            $layanan->muat($idPeriode);
+            if ($aksi === 'simpan') {
+                $layanan->simpanDraf($versi, $data);
+            } elseif ($aksi === 'hitung') {
+                $layanan->hitungSemua($versi, $data);
+            } elseif ($aksi === 'sahkan') {
+                $layanan->sahkan($versi, (int) ($_POST['jumlah'] ?? 0), (int) ($_POST['total'] ?? 0));
+            }
         }
         header('Location: gaji.php?periode=' . $idPeriode);
         exit;
+    } catch (IsianSalah $ex) {
+        $salah = $ex->kesalahan;
+        $error = implode(' ', array_merge(...array_values($salah)));
     } catch (PDOException $ex) {
         error_log($ex->getMessage());
         $error = 'Gagal menyimpan ke database.';
@@ -58,7 +63,10 @@ foreach ($daftar as $p) {
         $periode = $p;
     }
 }
-$detail = $periode ? ambilDetail($pdo, $idPeriode) : [];
+$detail = [];
+if ($periode && $layanan->muat($idPeriode)) {
+    $detail = $layanan->rekap();
+}
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -79,7 +87,7 @@ $detail = $periode ? ambilDetail($pdo, $idPeriode) : [];
         <input type="hidden" name="csrf" value="<?= e($_SESSION['csrf']) ?>">
         <label>Bulan <input type="number" name="bulan" min="1" max="12" value="<?= date('n') ?>" required></label>
         <label>Tahun <input type="number" name="tahun" min="2000" max="2100" value="<?= date('Y') ?>" required></label>
-        <button name="aksi" value="buat">Buat periode</button>
+        <button name="aksi" value="buka">Buka periode</button>
     </form>
 
     <ul>
@@ -96,18 +104,22 @@ $detail = $periode ? ambilDetail($pdo, $idPeriode) : [];
             <input type="hidden" name="versi" value="<?= (int) $periode['versi'] ?>">
             <table border="1" cellpadding="8" cellspacing="0">
                 <tr><th>Nama</th><th>Jabatan</th><th>Gaji pokok</th><th>Bonus</th><th>Potongan</th><th>Gaji bersih</th></tr>
-                <?php $total = 0; foreach ($detail as $d): $total += (int) $d['bersih']; ?>
+                <?php foreach ($detail as $d): $id = (int) $d['id_pegawai']; ?>
                     <tr>
                         <td><?= e($d['nama_saat_itu']) ?></td>
                         <td><?= e($d['jabatan_saat_itu']) ?></td>
                         <?php foreach (['pokok', 'bonus', 'potongan'] as $k): ?>
-                            <td><input type="number" min="0" name="gaji[<?= (int) $d['id_pegawai'] ?>][<?= $k ?>]" value="<?= (int) $d[$k] ?>" required <?= $final ? 'disabled' : '' ?>></td>
+                            <td><input type="number" min="0" name="gaji[<?= $id ?>][<?= $k ?>]" value="<?= e($salah ? ($data[$id][$k] ?? '') : $d[$k]) ?>" required <?= $final ? 'disabled' : '' ?> <?= isset($salah[$id][$k]) ? 'style="border: 2px solid red;"' : '' ?>></td>
                         <?php endforeach; ?>
                         <td><?= $d['bersih'] === null ? '-' : 'Rp' . number_format((int) $d['bersih'], 0, ',', '.') ?></td>
                     </tr>
                 <?php endforeach; ?>
                 <tr>
-                    <th colspan="5">Total</th>
+                    <th colspan="2">Total</th>
+                    <?php $total = array_sum(array_column($detail, 'bersih')); ?>
+                    <?php foreach (['pokok', 'bonus', 'potongan'] as $k): ?>
+                        <th>Rp<?= number_format(array_sum(array_column($detail, $k)), 0, ',', '.') ?></th>
+                    <?php endforeach; ?>
                     <th><?= $periode['status'] === 'Draf' ? '-' : 'Rp' . number_format($total, 0, ',', '.') ?></th>
                 </tr>
             </table>
@@ -123,8 +135,10 @@ $detail = $periode ? ambilDetail($pdo, $idPeriode) : [];
             <form method="POST" action="gaji.php?periode=<?= $idPeriode ?>">
                 <input type="hidden" name="csrf" value="<?= e($_SESSION['csrf']) ?>">
                 <input type="hidden" name="versi" value="<?= (int) $periode['versi'] ?>">
-                <p>Setelah Final, data tidak bisa diubah. Simpan atau hitung dulu jika ada isian baru.</p>
-                <button name="aksi" value="final">Finalkan</button>
+                <input type="hidden" name="jumlah" value="<?= count($detail) ?>">
+                <input type="hidden" name="total" value="<?= $total ?>">
+                <p><label><input type="checkbox" required> Saya sudah memeriksa periode <?= (int) $periode['bulan'] ?>/<?= (int) $periode['tahun'] ?>, <?= count($detail) ?> pegawai, total bersih Rp<?= number_format($total, 0, ',', '.') ?>. Setelah disahkan, data terkunci.</label></p>
+                <button name="aksi" value="sahkan">Sahkan gaji</button>
             </form>
         <?php endif; ?>
     <?php endif; ?>
