@@ -4,20 +4,16 @@ declare(strict_types=1);
 require_once __DIR__ . '/config/database.php';
 require_once __DIR__ . '/includes/auth.php';
 
-// Halaman hanya bisa dibuka setelah login
 wajibLogin();
 
-// Mengambil informasi akun dari session
 $peran = $_SESSION['peran'] ?? '';
 $username = $_SESSION['nama_pengguna'] ?? '';
 
-// Memastikan peran akun valid
 if (!in_array($peran, ['pemilik', 'pegawai'], true)) {
     http_response_code(403);
     exit('Akses ditolak. Peran akun tidak valid.');
 }
 
-// Jika pemilik, tampilkan seluruh pegawai
 if ($peran === 'pemilik') {
 
     $stmt = $pdo->query(
@@ -35,7 +31,6 @@ if ($peran === 'pemilik') {
 
 } else {
 
-    // Jika pegawai, hanya tampilkan profil miliknya sendiri
     $idPegawai = $_SESSION['id_pegawai'] ?? null;
 
     if ($idPegawai === null) {
@@ -52,6 +47,7 @@ if ($peran === 'pemilik') {
             aktif
          FROM pegawai
          WHERE id_pegawai = :id_pegawai
+         AND aktif = 1
          LIMIT 1"
     );
 
@@ -60,6 +56,29 @@ if ($peran === 'pemilik') {
     ]);
 
     $pegawai = $stmt->fetchAll();
+
+    if (empty($pegawai)) {
+        $_SESSION = [];
+
+        if (ini_get('session.use_cookies')) {
+            $params = session_get_cookie_params();
+
+            setcookie(
+                session_name(),
+                '',
+                time() - 42000,
+                $params['path'],
+                $params['domain'],
+                $params['secure'],
+                $params['httponly']
+            );
+        }
+
+        session_destroy();
+
+        header('Location: login.php');
+        exit;
+    }
 }
 ?>
 
@@ -85,9 +104,33 @@ if ($peran === 'pemilik') {
     </p>
 
     <?php if ($peran === 'pemilik'): ?>
+
         <h3>Daftar Seluruh Pegawai</h3>
+
+        <h3>Menu Pengelolaan Gaji</h3>
+
+        <ul>
+            <li>
+                <a href="pemilik/daftar_rekap.php">
+                    Daftar Rekap Gaji
+                </a>
+            </li>
+        </ul>
+
     <?php else: ?>
+
         <h3>Profil Saya</h3>
+
+        <h3>Menu Pegawai</h3>
+
+        <ul>
+            <li>
+                <a href="pegawai/riwayat_gaji.php">
+                    Riwayat Gaji Saya
+                </a>
+            </li>
+        </ul>
+
     <?php endif; ?>
 
     <?php if (count($pegawai) > 0): ?>
@@ -126,7 +169,9 @@ if ($peran === 'pemilik') {
         </table>
 
     <?php else: ?>
+
         <p>Data pegawai belum tersedia.</p>
+
     <?php endif; ?>
 
     <br>
