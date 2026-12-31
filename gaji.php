@@ -17,7 +17,6 @@ function e($teks): string
 $error = '';
 $salah = [];
 $data = [];
-$layanan = new LayananGaji($pdo);
 $idPeriode = (int) ($_GET['periode'] ?? 0);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -32,21 +31,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     try {
         if ($aksi === 'buka') {
-            $idPeriode = $layanan->bukaPeriode((int) $_POST['bulan'], (int) $_POST['tahun'])->id();
-        } else {
-            $layanan->muat($idPeriode);
-            if ($aksi === 'simpan') {
-                $layanan->simpanDraf($versi, $data);
-            } elseif ($aksi === 'hitung') {
-                $layanan->hitungSemua($versi, $data);
-            } elseif ($aksi === 'sahkan') {
-                $layanan->sahkan($versi, (int) ($_POST['jumlah'] ?? 0), (int) ($_POST['total'] ?? 0));
-            }
+            $idPeriode = bukaPeriode($pdo, (int) $_POST['bulan'], (int) $_POST['tahun']);
+        } elseif ($aksi === 'simpan' || $aksi === 'hitung') {
+            $salah = prosesGaji($pdo, $idPeriode, $versi, $data, $aksi === 'hitung');
+        } elseif ($aksi === 'sahkan') {
+            sahkanGaji($pdo, $idPeriode, $versi, (int) ($_POST['jumlah'] ?? 0), (int) ($_POST['total'] ?? 0));
         }
-        header('Location: gaji.php?periode=' . $idPeriode);
-        exit;
-    } catch (IsianSalah $ex) {
-        $salah = $ex->kesalahan;
+        if (!$salah) {
+            header('Location: gaji.php?periode=' . $idPeriode);
+            exit;
+        }
         $error = implode(' ', array_merge(...array_values($salah)));
     } catch (PDOException $ex) {
         error_log($ex->getMessage());
@@ -64,8 +58,8 @@ foreach ($daftar as $p) {
     }
 }
 $detail = [];
-if ($periode && $layanan->muat($idPeriode)) {
-    $detail = $layanan->rekap();
+if ($periode) {
+    $detail = rekapGaji($pdo, $idPeriode);
 }
 ?>
 <!DOCTYPE html>

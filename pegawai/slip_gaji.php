@@ -3,8 +3,10 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../includes/cek_pegawai.php';
 
 wajibRole('pegawai');
+wajibPegawaiAktif($pdo);
 
 $idPegawai = (int) ($_SESSION['id_pegawai'] ?? 0);
 $idPeriode = filter_input(INPUT_GET, 'id_periode', FILTER_VALIDATE_INT);
@@ -20,6 +22,7 @@ $sql = "
         pg.bulan,
         pg.tahun,
         pg.status,
+        p.kode,
         dg.nama_saat_itu,
         dg.jabatan_saat_itu,
         dg.pokok,
@@ -27,6 +30,8 @@ $sql = "
         dg.potongan,
         dg.bersih
     FROM detail_gaji AS dg
+    INNER JOIN pegawai AS p
+        ON p.id_pegawai = dg.id_pegawai
     INNER JOIN periode_gaji AS pg
         ON pg.id_periode = dg.id_periode
     WHERE dg.id_periode = :id_periode
@@ -190,6 +195,11 @@ function e(string $nilai): string
         </header>
 
         <section class="informasi">
+            <p>
+                <strong>Kode Pegawai:</strong>
+                <?= e($slip['kode']) ?>
+            </p>
+
             <p>
                 <strong>Nama Pegawai:</strong>
                 <?= e($slip['nama_saat_itu']) ?>

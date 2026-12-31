@@ -110,6 +110,7 @@ if ($peran === 'pemilik') {
         <h3>Menu Pengelolaan Gaji</h3>
 
         <ul>
+            <li><a href="gaji.php">Hitung Gaji</a></li>
             <li>
                 <a href="pemilik/daftar_rekap.php">
                     Daftar Rekap Gaji

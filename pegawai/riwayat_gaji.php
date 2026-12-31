@@ -3,8 +3,10 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../includes/cek_pegawai.php';
 
 wajibRole('pegawai');
+wajibPegawaiAktif($pdo);
 
 $idPegawai = (int) ($_SESSION['id_pegawai'] ?? 0);
 
@@ -60,7 +62,7 @@ $namaBulan = [
     <p>Daftar periode gaji yang telah difinalisasi.</p>
 
     <?php if (empty($riwayat)): ?>
-        <p>Belum ada slip gaji yang tersedia.</p>
+        <p>Belum ada slip gaji yang disahkan.</p>
     <?php else: ?>
         <table border="1" cellpadding="10" cellspacing="0">
             <thead>
